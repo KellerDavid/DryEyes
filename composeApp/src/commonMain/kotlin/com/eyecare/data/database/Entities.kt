@@ -12,6 +12,12 @@ data class UserSettingsEntity(
     @PrimaryKey val id: Int = SINGLETON_ID,
     val snoozeMinutes: Int,
     val setupAt: Long?,
+    val lastSummarySentDate: String? = null,
+    val bannerClicksAquaLid: Int = 0,
+    val bannerClicksBlueShield: Int = 0,
+    val bannerClicksErgoStand: Int = 0,
+    val appLaunchesTodayCount: Int = 0,
+    val lastLaunchDate: String? = null,
 ) {
     companion object { const val SINGLETON_ID = 1 }
 }

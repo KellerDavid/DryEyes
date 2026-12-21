@@ -36,5 +36,24 @@ fun ExerciseWithSteps.toDomain() = Exercise(
 
 fun ExerciseCompletionEntity.toDomain() = ExerciseCompletion(id, exerciseId, reminderId, Instant.ofEpochMilli(completedAt))
 
-fun UserSettingsEntity.toDomain() = UserSettings(snoozeMinutes, setupAt?.let(Instant::ofEpochMilli))
-fun UserSettings.toEntity() = UserSettingsEntity(snoozeMinutes = snoozeMinutes, setupAt = setupAt?.toEpochMilli())
+fun UserSettingsEntity.toDomain() = UserSettings(
+    snoozeMinutes = snoozeMinutes,
+    setupAt = setupAt?.let(Instant::ofEpochMilli),
+    lastSummarySentDate = lastSummarySentDate,
+    bannerClicksAquaLid = bannerClicksAquaLid,
+    bannerClicksBlueShield = bannerClicksBlueShield,
+    bannerClicksErgoStand = bannerClicksErgoStand,
+    appLaunchesTodayCount = appLaunchesTodayCount,
+    lastLaunchDate = lastLaunchDate,
+)
+
+fun UserSettings.toEntity() = UserSettingsEntity(
+    snoozeMinutes = snoozeMinutes,
+    setupAt = setupAt?.toEpochMilli(),
+    lastSummarySentDate = lastSummarySentDate,
+    bannerClicksAquaLid = bannerClicksAquaLid,
+    bannerClicksBlueShield = bannerClicksBlueShield,
+    bannerClicksErgoStand = bannerClicksErgoStand,
+    appLaunchesTodayCount = appLaunchesTodayCount,
+    lastLaunchDate = lastLaunchDate,
+)

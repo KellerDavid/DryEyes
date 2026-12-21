@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 2,
-    "identityHash": "e46d824990f31c26bdf574a555735f3d",
+    "identityHash": "e8340b47ae0dacd505f6db46f431ec1c",
     "entities": [
       {
         "tableName": "user_settings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `snoozeMinutes` INTEGER NOT NULL, `setupAt` INTEGER, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `snoozeMinutes` INTEGER NOT NULL, `setupAt` INTEGER, `lastSummarySentDate` TEXT, `bannerClicksAquaLid` INTEGER NOT NULL, `bannerClicksBlueShield` INTEGER NOT NULL, `bannerClicksErgoStand` INTEGER NOT NULL, `appLaunchesTodayCount` INTEGER NOT NULL, `lastLaunchDate` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -24,6 +24,40 @@
             "fieldPath": "setupAt",
             "columnName": "setupAt",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastSummarySentDate",
+            "columnName": "lastSummarySentDate",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bannerClicksAquaLid",
+            "columnName": "bannerClicksAquaLid",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bannerClicksBlueShield",
+            "columnName": "bannerClicksBlueShield",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bannerClicksErgoStand",
+            "columnName": "bannerClicksErgoStand",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appLaunchesTodayCount",
+            "columnName": "appLaunchesTodayCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastLaunchDate",
+            "columnName": "lastLaunchDate",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -338,7 +372,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e46d824990f31c26bdf574a555735f3d')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e8340b47ae0dacd505f6db46f431ec1c')"
     ]
   }
 }

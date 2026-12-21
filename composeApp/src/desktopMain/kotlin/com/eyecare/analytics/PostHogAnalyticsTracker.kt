@@ -2,13 +2,10 @@ package com.eyecare.analytics
 
 import com.eyecare.core.analytics.AnalyticsEvent
 import com.eyecare.core.analytics.AnalyticsTracker
+import com.eyecare.core.analytics.FilteredAnalyticsTracker
 import com.posthog.kmp.PostHog
 
-/**
- * Forwards the app's product events to PostHog. The app has no accounts, so events use
- * PostHog's anonymous device-based distinct id. Analytics must never affect core behaviour.
- */
-object PostHogAnalyticsTracker : AnalyticsTracker {
+private object RawPostHogAnalyticsTracker : AnalyticsTracker {
     override fun track(event: AnalyticsEvent) {
         try {
             PostHog.capture(event.name, event.properties)
@@ -17,3 +14,8 @@ object PostHogAnalyticsTracker : AnalyticsTracker {
         }
     }
 }
+
+/**
+ * Forwards the app's product events to PostHog, filtered by analytics configuration flags.
+ */
+object PostHogAnalyticsTracker : AnalyticsTracker by FilteredAnalyticsTracker(RawPostHogAnalyticsTracker)
