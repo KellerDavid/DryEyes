@@ -12,6 +12,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.application
+import com.eyecare.analytics.PostHogAnalyticsTracker
+import com.eyecare.analytics.PostHogLogs
+import com.eyecare.analytics.initPostHog
 import com.eyecare.database.DatabaseFactory
 import com.eyecare.di.AppContainer
 import com.eyecare.presentation.ExerciseRun
@@ -40,13 +43,15 @@ private const val PANEL_WIDTH = 440
 private const val PANEL_MAX_HEIGHT = 790
 
 fun main() {
+    initPostHog()
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
-    val container = AppContainer(DatabaseFactory.create(), appScope)
+    val container = AppContainer(DatabaseFactory.create(), appScope, analytics = PostHogAnalyticsTracker)
     val alreadySetUp = runBlocking {
         container.initialize()
         container.settingsRepository.getSettings().setupAt != null
     }
     // Starting the app is an explicit action: show the panel so it's clear it runs (in the tray).
+    PostHogLogs.info("app_started", "already_set_up" to alreadySetUp.toString())
     if (alreadySetUp) container.ui.openPanel(Tab.HOME)
 
     application {
@@ -80,7 +85,10 @@ fun main() {
                 Item("Gyakorlat indítása most", enabled = setUp, onClick = { container.ui.startExercise() })
                 Item("Heti rutin", enabled = setUp, onClick = { container.ui.showPanel(Tab.SCHEDULE) })
                 Separator()
-                Item("Kilépés az EyeCare-ből", onClick = { container.ui.quit(::exitApplication) })
+                Item("Kilépés az EyeCare-ből", onClick = {
+                    PostHogLogs.info("app_quit_requested")
+                    container.ui.quit(::exitApplication)
+                })
             },
         )
 
