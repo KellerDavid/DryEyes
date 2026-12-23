@@ -57,7 +57,7 @@ class HomeModelTest {
         )
         assertEquals("Soron kívüli szemtorna", ui.rows[2].name)
         assertEquals("1 óra 10 perc múlva", ui.rows[4].status)
-        assertEquals(3, ui.done)
+        assertEquals(2, ui.done) // the extra exercise is listed, but not counted
         assertEquals(6, ui.total)
     }
 
@@ -96,6 +96,8 @@ class HomeModelTest {
     fun `formatting helpers`() {
         assertEquals("H–P", Fmt.daysText(band().days))
         assertEquals("H, K, Sze, Cs, P: sávonként 6 emlékeztető. Első: 09:00, utolsó: 16:30.", Fmt.summary(band()).text)
+        assertEquals(listOf(545, 545, 545, 545), listOf("9:05", "09:05", "905", "0905").map(Fmt::parseMinutes))
+        assertEquals(listOf<Int?>(null, null, null, null), listOf("", "9:0", "24:00", "12:60").map(Fmt::parseMinutes))
         assertEquals("45 mp múlva", Fmt.relative(Duration.ofSeconds(45)))
         assertEquals("2 óra múlva", Fmt.relative(Duration.ofMinutes(120)))
     }

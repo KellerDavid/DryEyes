@@ -5,6 +5,8 @@ import com.eyecare.core.analytics.AnalyticsTracker
 import com.eyecare.core.gamification.Feedback
 import com.eyecare.core.gamification.RoutineProgress
 import com.eyecare.core.notification.NotificationManager
+import com.eyecare.core.scheduler.BandProblem
+import com.eyecare.core.scheduler.BandRules
 import com.eyecare.core.scheduler.NextTriggerCalculator
 import com.eyecare.core.scheduler.ReminderScheduler
 import com.eyecare.domain.model.NotificationStatus
@@ -16,6 +18,7 @@ import com.eyecare.domain.repository.SettingsRepository
 import com.eyecare.domain.time.AppClock
 import java.time.Duration
 
+/** Saves the band unless it breaks a [BandRules] rule; returns the problem, or null when saved. */
 class SaveBandUseCase(
     private val schedules: ScheduleRepository,
     private val reminders: ReminderRepository,
@@ -24,27 +27,31 @@ class SaveBandUseCase(
     private val clock: AppClock,
     private val analytics: AnalyticsTracker,
 ) {
-    suspend operator fun invoke(band: TimeBand): Long {
-        val id = schedules.saveBand(band)
+    suspend operator fun invoke(band: TimeBand): BandProblem? {
+        BandRules.saveProblem(band, schedules.getBands(), clock.now(), clock.zone())?.let { return it }
+        schedules.saveBand(band)
         val current = settings.getSettings()
         if (current.setupAt == null) settings.saveSettings(current.copy(setupAt = clock.now()))
         dropOrphanSnoozes(schedules, reminders, clock)
         analytics.track(AnalyticsEvent.RoutineSaved(activeDays = band.days.size))
         scheduler.refresh()
-        return id
+        return null
     }
 }
 
+/** Deletes the band unless it is running right now; returns the problem, or null when deleted. */
 class DeleteBandUseCase(
     private val schedules: ScheduleRepository,
     private val reminders: ReminderRepository,
     private val scheduler: ReminderScheduler,
     private val clock: AppClock,
 ) {
-    suspend operator fun invoke(id: Long) {
+    suspend operator fun invoke(id: Long): BandProblem? {
+        BandRules.deleteProblem(id, schedules.getBands(), clock.now(), clock.zone())?.let { return it }
         schedules.deleteBand(id)
         dropOrphanSnoozes(schedules, reminders, clock)
         scheduler.refresh()
+        return null
     }
 }
 
@@ -129,6 +136,7 @@ class CompleteExerciseUseCase(
         val since = now.minus(Duration.ofDays(2))
         val instance = NextTriggerCalculator.currentOrNextInstance(schedules.getBands(), now, clock.zone())
         return RoutineProgress.compute(instance, reminders.getSince(since), exercises.getCompletionsSince(since), now, clock.zone())
+            .copy(extra = reminderId == null && instance != null)
     }
 }
 

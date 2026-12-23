@@ -59,7 +59,7 @@ fun main() {
         val settings by container.settingsRepository.observeSettings().collectAsState(null)
         val sched by container.scheduler.state.collectAsState()
         val appIcon = painterResource(Res.drawable.app_icon)
-        val guard = remember { PanelToggleGuard() }
+        val panelFocus = remember { PanelFocus() }
 
         // The scheduler lives as long as the application, also while only the tray icon is shown.
         LaunchedEffect(Unit) { container.scheduler.run() }
@@ -74,13 +74,16 @@ fun main() {
         Tray(
             icon = painterResource(Res.drawable.tray_icon),
             tooltip = "EyeCare",
-            onAction = { if (setUp && guard.mayToggle()) container.ui.togglePanel() },
+            onAction = {
+                // A covered or minimised panel comes to the front; only the one in use is closed.
+                if (setUp) { if (panelFocus.inUse()) container.ui.togglePanel() else container.ui.showPanel() }
+            },
             menu = {
                 Item("EyeCare · következő szünet: $nextText", enabled = false, onClick = {})
                 Separator()
-                Item("Vezérlőpult megnyitása", enabled = setUp, onClick = { container.ui.openPanel(Tab.HOME) })
+                Item("Vezérlőpult megnyitása", enabled = setUp, onClick = { container.ui.showPanel() })
                 Item("Gyakorlat indítása most", enabled = setUp, onClick = { container.ui.startExercise() })
-                Item("Heti rutin", enabled = setUp, onClick = { container.ui.openPanel(Tab.SCHEDULE) })
+                Item("Heti rutin", enabled = setUp, onClick = { container.ui.showPanel(Tab.SCHEDULE) })
                 Separator()
                 Item("Kilépés az EyeCare-ből", onClick = {
                     PostHogLogs.info("app_quit_requested")
@@ -103,16 +106,11 @@ fun main() {
         // Always composed (hidden when closed): a tray icon alone does not keep a Compose app alive.
         CornerWindow(
             title = "EyeCare", width = PANEL_WIDTH.dp, height = panelHeight, icon = appIcon,
-            alwaysOnTop = true,
+            // An ordinary window: clicking elsewhere may cover it, but never closes it.
+            alwaysOnTop = false,
             visible = setUp && ui.panelOpen,
             onCloseRequest = { container.ui.closePanel() },
-            onFocusLost = {
-                // Like a tray flyout: clicking elsewhere hides it (the app keeps running in the tray).
-                if (container.ui.state.value.panelOpen) {
-                    guard.hidden()
-                    container.ui.closePanel()
-                }
-            },
+            onFocusChange = { panelFocus.changed(it) },
         ) {
             LaunchedEffect(Unit) {
                 window.rootPane.registerKeyboardAction(
@@ -122,14 +120,15 @@ fun main() {
                 )
             }
             val open = setUp && ui.panelOpen
-            LaunchedEffect(open) {
+            LaunchedEffect(open, ui.panelRaise) {
                 if (open) {
+                    window.isMinimized = false
                     window.toFront()
                     window.requestFocus()
                 }
             }
             // Recreated on every opening: fresh tab state and the next banner in rotation.
-            if (open) PanelContent(container, ui, onMinimize = { container.ui.closePanel() })
+            if (open) PanelContent(container, ui, onMinimize = { window.isMinimized = true })
         }
 
         ui.exercise?.let { run -> key(run.run) { ExerciseWindow(container, run, appIcon) } }
@@ -188,13 +187,15 @@ private fun ApplicationScope.ExerciseWindow(container: AppContainer, run: Exerci
 }
 
 /**
- * Clicking the tray icon while the panel is open first takes focus away from the panel (which hides
- * it); that same click must not immediately reopen it.
+ * Clicking the tray icon takes the focus away from the panel first, so a panel that lost it only a
+ * moment ago still counts as the window in use.
  */
-private class PanelToggleGuard {
-    private var hiddenAt = 0L
-    fun hidden() {
-        hiddenAt = System.currentTimeMillis()
+private class PanelFocus {
+    private var focused = false
+    private var lostAt = 0L
+    fun changed(nowFocused: Boolean) {
+        if (focused && !nowFocused) lostAt = System.currentTimeMillis()
+        focused = nowFocused
     }
-    fun mayToggle() = System.currentTimeMillis() - hiddenAt > 400
+    fun inUse() = focused || System.currentTimeMillis() - lostAt < 400
 }

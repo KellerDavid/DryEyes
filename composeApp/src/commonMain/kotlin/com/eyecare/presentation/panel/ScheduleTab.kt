@@ -37,6 +37,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.eyecare.core.scheduler.BandProblem
+import com.eyecare.core.scheduler.BandRules
 import com.eyecare.di.AppContainer
 import com.eyecare.domain.model.TimeBand
 import com.eyecare.presentation.BandDraft
@@ -50,7 +52,7 @@ import com.eyecare.presentation.ui.Field
 import com.eyecare.presentation.ui.Heading
 import com.eyecare.presentation.ui.Icon
 import com.eyecare.presentation.ui.Ico
-import com.eyecare.presentation.ui.Segmented
+import com.eyecare.presentation.ui.IntervalSelect
 import com.eyecare.presentation.ui.Summary
 import com.eyecare.presentation.ui.Switch
 import com.eyecare.presentation.ui.T
@@ -188,11 +190,11 @@ private fun WeekCalendar(bands: List<TimeBand>, now: Pair<DayOfWeek, Int>, heigh
                                 .clip(shape).background(EC.band).border(1.5.dp, EC.bandInk.copy(alpha = 0.35f), shape)
                                 .clickable { onSelect(p.band) },
                         )
-                        if (p.band.active) p.ticks.forEach { t ->
-                            Box(
-                                Modifier.align(Alignment.TopCenter).offset(y = height * (t / 1440f) - 2.5.dp)
-                                    .size(5.dp).clip(CircleShape).background(EC.bandInk),
-                            )
+                    }
+                    // One canvas for all ticks: a minute-level interval means hundreds of them a day.
+                    Canvas(Modifier.fillMaxSize()) {
+                        pieces.filter { it.band.active }.forEach { p ->
+                            p.ticks.forEach { t -> drawCircle(EC.bandInk, 2.5.dp.toPx(), Offset(size.width / 2, size.height * t / 1440f)) }
                         }
                     }
                     if (i == today) {
@@ -207,8 +209,27 @@ private fun WeekCalendar(bands: List<TimeBand>, now: Pair<DayOfWeek, Int>, heigh
     }
 }
 
+/** Live state of the edited band: what prevents saving, and whether its stored version is running now. */
+data class DraftCheck(val problem: BandProblem?, val running: Boolean)
+
 @Composable
-fun ScheduleEdit(c: AppContainer, draft: BandDraft) {
+fun rememberDraftCheck(c: AppContainer, draft: BandDraft): DraftCheck {
+    val bands by c.scheduleRepository.observeBands().collectAsState(emptyList())
+    val now by produceState(c.clock.now()) {
+        while (true) {
+            delay(1_000)
+            value = c.clock.now()
+        }
+    }
+    val zone = c.clock.zone()
+    return DraftCheck(
+        problem = BandRules.saveProblem(draft.band, bands, now, zone),
+        running = BandRules.deleteProblem(draft.band.id, bands, now, zone) != null,
+    )
+}
+
+@Composable
+fun ScheduleEdit(c: AppContainer, draft: BandDraft, check: DraftCheck) {
     Row(
         Modifier.padding(bottom = 10.dp).clickable { c.ui.cancelEdit() },
         verticalAlignment = Alignment.CenterVertically,
@@ -219,31 +240,46 @@ fun ScheduleEdit(c: AppContainer, draft: BandDraft) {
     }
     Heading(if (draft.isNew) "Új idősáv" else "Idősáv szerkesztése")
     Card {
-        BandFields(draft.band, showActive = true) { change -> c.ui.updateDraft(change) }
-        if (!draft.isNew) {
+        BandFields(draft.band, showActive = true, problem = check.problem, endOnly = check.running) { change -> c.ui.updateDraft(change) }
+        if (check.running) {
+            T(
+                "Ez az idősáv éppen fut, ezért nem törölhető és nem kapcsolható ki. A befejezését előrébb hozhatod; a változás a sáv minden napjára érvényes.",
+                12.sp, EC.muted, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp),
+            )
+        } else if (!draft.isNew) {
             Spacer(Modifier.height(8.dp))
             Btn("Idősáv törlése", { c.ui.deleteDraft() }, style = BtnStyle.DANGER, icon = Ico.TRASH)
         }
     }
 }
 
-/** Day picker, start/end, interval, optional active toggle and the summary (shared with onboarding). */
+/**
+ * Day picker, start/end, interval, optional active toggle and the summary (shared with onboarding).
+ * With [endOnly] (running band) everything but the end is locked.
+ */
 @Composable
-fun BandFields(band: TimeBand, showActive: Boolean, onChange: ((TimeBand) -> TimeBand) -> Unit) {
+fun BandFields(
+    band: TimeBand,
+    showActive: Boolean,
+    problem: BandProblem? = BandRules.fieldProblem(band),
+    endOnly: Boolean = false,
+    onChange: ((TimeBand) -> TimeBand) -> Unit,
+) {
     Field("Napok") {
-        DayPick(Fmt.DAY_SHORT, selected = { DayOfWeek.of(it + 1) in band.days }) { i ->
+        DayPick(Fmt.DAY_SHORT, selected = { DayOfWeek.of(it + 1) in band.days }, enabled = !endOnly) { i ->
             val d = DayOfWeek.of(i + 1)
             onChange { b -> b.copy(days = if (d in b.days) b.days - d else b.days + d) }
         }
     }
     Field("Idősáv") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TimeSelect("Kezdés", band.startMinute, { m -> onChange { it.copy(startMinute = m) } }, "", Modifier.weight(1f))
-            TimeSelect("Befejezés", band.endMinute, { m -> onChange { it.copy(endMinute = m) } }, if (band.crossesMidnight) "másnap" else "", Modifier.weight(1f))
+            TimeSelect("Kezdés", band.startMinute, { m -> onChange { it.copy(startMinute = m) } }, "", Modifier.weight(1f), enabled = !endOnly)
+            val timesValid = band.startMinute != TimeBand.INVALID_MINUTE && band.endMinute != TimeBand.INVALID_MINUTE
+            TimeSelect("Befejezés", band.endMinute, { m -> onChange { it.copy(endMinute = m) } }, if (timesValid && band.crossesMidnight) "másnap" else "", Modifier.weight(1f))
         }
     }
     Field("Emlékeztető gyakorisága") {
-        Segmented(TimeBand.INTERVAL_OPTIONS.map { it to Fmt.intervalOption(it) }, band.intervalMinutes) { v -> onChange { it.copy(intervalMinutes = v) } }
+        IntervalSelect(band.intervalMinutes, enabled = !endOnly) { v -> onChange { it.copy(intervalMinutes = v) } }
     }
     if (showActive) {
         Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -251,9 +287,9 @@ fun BandFields(band: TimeBand, showActive: Boolean, onChange: ((TimeBand) -> Tim
                 T("Aktív", 13.5.sp)
                 T("Kikapcsolva megmarad, de nem jelez", 11.5.sp, EC.muted, modifier = Modifier.padding(top = 2.dp))
             }
-            Switch(band.active) { onChange { it.copy(active = !it.active) } }
+            Switch(band.active, enabled = !endOnly) { onChange { it.copy(active = !it.active) } }
         }
     }
-    val summary = Fmt.summary(band)
+    val summary = Fmt.summary(band, problem)
     Summary(summary.text, summary.bad)
 }

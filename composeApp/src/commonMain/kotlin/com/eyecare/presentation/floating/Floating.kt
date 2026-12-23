@@ -166,7 +166,8 @@ fun SuccessContent(feedback: Feedback, onClose: () -> Unit) {
         }
         T("Szép munka!", 25.sp, weight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
         T(
-            "Ma ez volt ${feedback.article} ${feedback.doneToday}. szüneted. A szemed hálás lesz érte.",
+            if (feedback.extra) "Ez soron kívüli szemtorna volt, az ütemezett szünetek közé nem számít bele. A szemed hálás lesz érte."
+            else "Ma ez volt ${feedback.article} ${feedback.doneToday}. szüneted. A szemed hálás lesz érte.",
             13.5.sp, EC.muted, align = TextAlign.Center, lineHeight = 20.sp,
             modifier = Modifier.padding(start = 34.dp, end = 34.dp, top = 8.dp),
         )

@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eyecare.core.advertisement.AdPlacement
+import com.eyecare.core.scheduler.BandRules
 import com.eyecare.di.AppContainer
 import com.eyecare.presentation.Tab
 import com.eyecare.presentation.UiState
@@ -84,20 +85,21 @@ fun PanelContent(c: AppContainer, ui: UiState, onMinimize: () -> Unit) {
     Column(Modifier.fillMaxSize().background(EC.bg)) {
         TitleBar("EyeCare", onMinimize = onMinimize, onClose = { c.ui.closePanel() })
         val draft = ui.draft.takeIf { ui.tab == Tab.SCHEDULE }
+        val check = draft?.let { rememberDraftCheck(c, it) }
         ScrollArea {
             when {
                 ui.tab == Tab.SETTINGS -> SettingsTab(c)
-                ui.tab == Tab.SCHEDULE && draft != null -> ScheduleEdit(c, draft)
+                ui.tab == Tab.SCHEDULE && draft != null && check != null -> ScheduleEdit(c, draft, check)
                 ui.tab == Tab.SCHEDULE -> ScheduleList(c)
                 else -> HomeTab(c)
             }
         }
-        if (draft != null) {
+        if (draft != null && check != null) {
             ActionBar {
                 Btn("Mégse", { c.ui.cancelEdit() }, style = BtnStyle.GHOST)
                 Btn(
                     if (draft.isNew) "Hozzáadás" else "Mentés", { c.ui.saveDraft() },
-                    style = BtnStyle.PRIMARY, icon = Ico.CHECK, enabled = draft.band.days.isNotEmpty(),
+                    style = BtnStyle.PRIMARY, icon = Ico.CHECK, enabled = check.problem == null,
                 )
             }
         }
@@ -164,7 +166,7 @@ fun OnboardingContent(c: AppContainer, ui: UiState, onMinimize: () -> Unit) {
             )
         }
         ActionBar {
-            Btn("Mentés és indítás", { c.ui.completeOnboarding() }, style = BtnStyle.PRIMARY, icon = Ico.CHECK, large = true, full = true, enabled = band.days.isNotEmpty())
+            Btn("Mentés és indítás", { c.ui.completeOnboarding() }, style = BtnStyle.PRIMARY, icon = Ico.CHECK, large = true, full = true, enabled = BandRules.fieldProblem(band) == null)
         }
     }
 }

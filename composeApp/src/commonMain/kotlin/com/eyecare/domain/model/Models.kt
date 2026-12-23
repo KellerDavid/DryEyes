@@ -26,7 +26,12 @@ data class TimeBand(
     companion object {
         const val MINUTES_PER_DAY = 1440
         val INTERVAL_OPTIONS = listOf(60, 90, 120, 180)
+        /** Freely typed intervals (minutes). */
+        val INTERVAL_RANGE = 1..MINUTES_PER_DAY
+        /** Step of the time dropdown; any minute can be typed. */
         const val TIME_STEP_MINUTES = 30
+        /** Placeholder for a time that is being typed and is not valid (yet); such a band cannot be saved. */
+        const val INVALID_MINUTE = -1
 
         val DEFAULT = TimeBand(
             days = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY),

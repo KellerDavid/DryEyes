@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LocalContentColor
@@ -41,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
@@ -52,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.eyecare.core.advertisement.AdBanner
+import com.eyecare.domain.model.TimeBand
+import com.eyecare.presentation.Fmt
 
 // ---------- text ----------
 
@@ -207,6 +211,8 @@ fun Bar(fraction: Float, modifier: Modifier = Modifier) {
 
 // ---------- form controls ----------
 
+private const val DISABLED_ALPHA = 0.45f
+
 @Composable
 fun FieldLabel(text: String) = T(text, 12.sp, EC.muted, FontWeight.SemiBold, Modifier.padding(bottom = 7.dp))
 
@@ -220,9 +226,9 @@ fun Field(label: String, content: @Composable () -> Unit) {
 
 /** Segmented control (interval). */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, onSelect: (T) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)).background(EC.surface2).padding(4.dp),
+        Modifier.fillMaxWidth().alpha(if (enabled) 1f else DISABLED_ALPHA).clip(RoundedCornerShape(999.dp)).background(EC.surface2).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEach { (value, label) ->
@@ -230,7 +236,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(999.dp))
                     .background(if (on) EC.surface else Color.Transparent)
-                    .clickable { onSelect(value) }
+                    .clickable(enabled = enabled) { onSelect(value) }
                     .padding(vertical = 7.dp, horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) { T(label, 12.5.sp, if (on) EC.primary else EC.muted, FontWeight.SemiBold) }
@@ -259,14 +265,14 @@ fun <T> Choice(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Uni
 
 /** Day-of-week picker (H K Sze Cs P Szo V). */
 @Composable
-fun DayPick(labels: List<String>, selected: (Int) -> Boolean, onToggle: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+fun DayPick(labels: List<String>, selected: (Int) -> Boolean, enabled: Boolean = true, onToggle: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().alpha(if (enabled) 1f else DISABLED_ALPHA), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         labels.forEachIndexed { i, label ->
             val on = selected(i)
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
                     .background(if (on) EC.primary else EC.surface2)
-                    .clickable { onToggle(i) }
+                    .clickable(enabled = enabled) { onToggle(i) }
                     .padding(vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) { T(label, 12.sp, if (on) EC.primaryInk else EC.muted, FontWeight.Bold) }
@@ -275,9 +281,10 @@ fun DayPick(labels: List<String>, selected: (Int) -> Boolean, onToggle: (Int) ->
 }
 
 @Composable
-fun Switch(on: Boolean, onToggle: () -> Unit) {
+fun Switch(on: Boolean, enabled: Boolean = true, onToggle: () -> Unit) {
     Box(
-        Modifier.size(40.dp, 22.dp).clip(RoundedCornerShape(99.dp)).background(if (on) EC.primary else EC.miss).clickable(onClick = onToggle),
+        Modifier.size(40.dp, 22.dp).alpha(if (enabled) 1f else DISABLED_ALPHA).clip(RoundedCornerShape(99.dp))
+            .background(if (on) EC.primary else EC.miss).clickable(enabled = enabled, onClick = onToggle),
     ) {
         Box(
             Modifier.offset(x = if (on) 21.dp else 3.dp, y = 3.dp).size(16.dp).clip(CircleShape)
@@ -286,32 +293,96 @@ fun Switch(on: Boolean, onToggle: () -> Unit) {
     }
 }
 
-/** Time select in 30-minute steps, styled like the demo's <select>. */
+/** Bordered single-line input for times and numbers; red border while [invalid]. */
 @Composable
-fun TimeSelect(caption: String, value: Int, onChange: (Int) -> Unit, note: String, modifier: Modifier = Modifier) {
+private fun InputBox(
+    text: String,
+    onText: (String) -> Unit,
+    invalid: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier.alpha(if (enabled) 1f else DISABLED_ALPHA).clip(shape).background(EC.surface2)
+            .border(1.dp, if (invalid) EC.accent else EC.line, shape),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicTextField(
+            value = text,
+            onValueChange = onText,
+            enabled = enabled,
+            singleLine = true,
+            textStyle = TextStyle(fontSize = 15.sp, color = EC.text, fontWeight = FontWeight.SemiBold, fontFeatureSettings = Tabular),
+            cursorBrush = SolidColor(EC.primary),
+            modifier = Modifier.weight(1f).padding(start = 10.dp, top = 9.dp, bottom = 9.dp),
+        )
+        trailing()
+    }
+}
+
+/**
+ * Time input: any minute can be typed ("9:05", "0905"), the arrow offers half-hour steps. While the
+ * text is not a valid time, [onChange] gets [TimeBand.INVALID_MINUTE], so it can't be saved unnoticed.
+ */
+@Composable
+fun TimeSelect(caption: String, value: Int, onChange: (Int) -> Unit, note: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
     var open by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf(if (value == TimeBand.INVALID_MINUTE) "" else Fmt.minutes(value)) }
     Column(modifier) {
         T(caption, 11.sp, EC.muted, modifier = Modifier.padding(bottom = 4.dp))
         Box {
-            val shape = RoundedCornerShape(10.dp)
-            Row(
-                Modifier.fillMaxWidth().clip(shape).background(EC.surface2).border(1.dp, EC.line, shape)
-                    .clickable { open = true }.padding(horizontal = 10.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            InputBox(
+                text = text,
+                onText = { raw ->
+                    text = raw.filter { it in '0'..'9' || it == ':' }.take(5)
+                    onChange(Fmt.parseMinutes(text) ?: TimeBand.INVALID_MINUTE)
+                },
+                invalid = value == TimeBand.INVALID_MINUTE,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                T(com.eyecare.presentation.Fmt.minutes(value), 15.sp, weight = FontWeight.SemiBold, tabular = true, modifier = Modifier.weight(1f))
-                T("▾", 12.sp, EC.muted)
+                Box(Modifier.clickable(enabled = enabled) { open = true }.padding(horizontal = 12.dp, vertical = 9.dp)) { T("▾", 12.sp, EC.muted) }
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = EC.surface2, modifier = Modifier.height(260.dp)) {
-                (0 until 48).map { it * 30 }.forEach { m ->
+                (0 until TimeBand.MINUTES_PER_DAY step TimeBand.TIME_STEP_MINUTES).forEach { m ->
                     DropdownMenuItem(
-                        text = { T(com.eyecare.presentation.Fmt.minutes(m), 14.sp, if (m == value) EC.primary else EC.text, FontWeight.SemiBold, tabular = true) },
-                        onClick = { onChange(m); open = false },
+                        text = { T(Fmt.minutes(m), 14.sp, if (m == value) EC.primary else EC.text, FontWeight.SemiBold, tabular = true) },
+                        onClick = {
+                            text = Fmt.minutes(m)
+                            onChange(m)
+                            open = false
+                        },
                     )
                 }
             }
         }
         T(note, 11.5.sp, EC.primary, FontWeight.SemiBold, Modifier.height(17.dp).padding(top = 3.dp))
+    }
+}
+
+/** Interval: presets plus a freely typed number of minutes (0, i.e. invalid, while the field is empty). */
+@Composable
+fun IntervalSelect(value: Int, enabled: Boolean, onChange: (Int) -> Unit) {
+    var text by remember { mutableStateOf(if (value > 0) value.toString() else "") }
+    Segmented(TimeBand.INTERVAL_OPTIONS.map { it to Fmt.intervalOption(it) }, value, enabled) { v ->
+        text = v.toString()
+        onChange(v)
+    }
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        T("Egyedi:", 12.5.sp, EC.muted)
+        InputBox(
+            text = text,
+            onText = { raw ->
+                text = raw.filter { it in '0'..'9' }.take(4)
+                onChange(text.toIntOrNull() ?: 0)
+            },
+            invalid = value !in TimeBand.INTERVAL_RANGE,
+            enabled = enabled,
+            modifier = Modifier.width(76.dp),
+        )
+        T("percenként", 12.5.sp, EC.muted)
     }
 }
 
