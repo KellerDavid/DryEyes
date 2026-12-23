@@ -20,8 +20,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlin.time.Duration.Companion.minutes
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
@@ -80,8 +85,16 @@ fun ColumnScope.ScrollArea(content: @Composable ColumnScope.() -> Unit) {
 /** The tray panel ("vezérlőpult"): tabs, optional action bar, ad strip and bottom navigation. */
 @Composable
 fun PanelContent(c: AppContainer, ui: UiState, onMinimize: () -> Unit) {
-    val banner = remember { c.adManager.bannerFor(AdPlacement.PANEL) }
+    var currentBanner by remember { mutableStateOf(c.adManager.bannerFor(AdPlacement.PANEL)) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(2.minutes)
+            currentBanner = c.adManager.bannerFor(AdPlacement.PANEL)
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(EC.bg)) {
         TitleBar("EyeCare", onMinimize = onMinimize, onClose = { c.ui.closePanel() })
         val draft = ui.draft.takeIf { ui.tab == Tab.SCHEDULE }
@@ -103,9 +116,9 @@ fun PanelContent(c: AppContainer, ui: UiState, onMinimize: () -> Unit) {
                 )
             }
         }
-        if (banner != null) {
-            AdStrip(banner, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
-                scope.launch { c.recordBannerClick(banner) }
+        if (currentBanner != null) {
+            AdStrip(currentBanner!!, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+                scope.launch { c.recordBannerClick(currentBanner!!) }
             }
         }
         BottomNav(ui.tab) { tab -> if (tab == Tab.SCHEDULE) c.ui.openPanel(Tab.SCHEDULE) else c.ui.selectTab(tab) }

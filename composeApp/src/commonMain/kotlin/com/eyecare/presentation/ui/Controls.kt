@@ -1,5 +1,6 @@
 package com.eyecare.presentation.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +44,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
@@ -430,11 +433,12 @@ fun AdStrip(banner: AdBanner, modifier: Modifier = Modifier, onClick: () -> Unit
             },
     ) {
         Row(Modifier.fillMaxHeight().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(
-                Modifier.size(76.dp, 36.dp).clip(RoundedCornerShape(7.dp))
-                    .background(Brush.linearGradient(listOf(Color(banner.from), Color(banner.to)))),
-                contentAlignment = Alignment.Center,
-            ) { T(banner.brand, 11.5.sp, Color.White, FontWeight.ExtraBold) }
+            Image(
+                painter = painterResource(banner.drawable),
+                contentDescription = banner.title,
+                modifier = Modifier.size(76.dp, 36.dp).clip(RoundedCornerShape(7.dp)),
+                contentScale = ContentScale.Crop,
+            )
             Column {
                 T(banner.title, 12.5.sp, weight = FontWeight.Bold)
                 T(banner.subtitle, 11.5.sp, EC.muted)

@@ -1,5 +1,11 @@
 package com.eyecare.core.advertisement
 
+import org.jetbrains.compose.resources.DrawableResource
+import com.eyecare.resources.Res
+import com.eyecare.resources.banner_one
+import com.eyecare.resources.banner_two
+import com.eyecare.resources.banner_three
+
 /** Where a banner may appear. Exercise, success, reminder and first-launch surfaces never show ads (US-18). */
 enum class AdPlacement(val allowsAds: Boolean) {
     PANEL(true),
@@ -9,11 +15,11 @@ enum class AdPlacement(val allowsAds: Boolean) {
     REMINDER(false),
 }
 
-/** A bundled, static banner (no ad network in the MVP). Colors are ARGB for the image tile gradient. */
-enum class AdBanner(val brand: String, val title: String, val subtitle: String, val from: Long, val to: Long) {
-    AQUALID("AquaLid", "AquaLid hidratáló szemcsepp", "Statikus minta banner", 0xFF7CC6E8, 0xFF3A88C9),
-    BLUESHIELD("BlueShield", "Kékfény-szűrős szemüveg", "Statikus minta banner", 0xFF9A7BFF, 0xFF5B3FD1),
-    ERGOSTAND("ErgoStand", "Állítható monitorállvány", "Statikus minta banner", 0xFF8BD3A8, 0xFF3C9A6B),
+/** A bundled, static banner (no ad network in the MVP). */
+enum class AdBanner(val brand: String, val title: String, val subtitle: String, val drawable: DrawableResource) {
+    AQUALID("AquaLid", "AquaLid hidratáló szemcsepp", "Statikus minta banner", Res.drawable.banner_one),
+    BLUESHIELD("BlueShield", "Kékfény-szűrős szemüveg", "Statikus minta banner", Res.drawable.banner_two),
+    ERGOSTAND("ErgoStand", "Állítható monitorállvány", "Statikus minta banner", Res.drawable.banner_three),
 }
 
 class AdManager(private val banners: List<AdBanner> = AdBanner.entries) {

@@ -12,6 +12,7 @@ import com.eyecare.data.repository.RoomScheduleRepository
 import com.eyecare.data.repository.RoomSettingsRepository
 import com.eyecare.domain.time.AppClock
 import com.eyecare.domain.time.SystemAppClock
+import java.time.LocalDate
 import com.eyecare.domain.usecase.AbortExerciseUseCase
 import com.eyecare.domain.usecase.CompleteExerciseUseCase
 import com.eyecare.domain.usecase.DeleteBandUseCase
@@ -79,44 +80,69 @@ class AppContainer(
         if (!com.eyecare.core.analytics.AnalyticsConfig.isSummaryEnabled) return
         val now = clock.now()
         val zone = clock.zone()
-        val localDate = now.atZone(zone).toLocalDate()
-        val today = localDate.toString()
+        val todayDate = now.atZone(zone).toLocalDate()
+        val todayStr = todayDate.toString()
         val settings = settingsRepository.getSettings()
 
         val lastLaunch = settings.lastLaunchDate
-        val updatedLaunches = if (lastLaunch == today) settings.appLaunchesTodayCount + 1 else 1
+        val updatedLaunches = if (lastLaunch == todayStr) settings.appLaunchesTodayCount + 1 else 1
         val updatedSettings = settings.copy(
             appLaunchesTodayCount = updatedLaunches,
-            lastLaunchDate = today,
+            lastLaunchDate = todayStr,
         )
         settingsRepository.saveSettings(updatedSettings)
 
-        if (settings.lastSummarySentDate == today) return
+        val lastSentStr = settings.lastSummarySentDate
+        val startDate = if (lastSentStr != null) {
+            try {
+                LocalDate.parse(lastSentStr).plusDays(1)
+            } catch (_: Exception) {
+                todayDate.minusDays(7)
+            }
+        } else {
+            todayDate
+        }
 
-        val bands = scheduleRepository.getBands()
-        val instances = com.eyecare.core.scheduler.NextTriggerCalculator.instances(bands, localDate, localDate, zone)
-        val scheduledRoutines = instances.flatMap { it.slots }.size
-        val since = localDate.atStartOfDay(zone).toInstant()
-        val completions = exerciseRepository.getCompletionsSince(since)
-        val completedRoutines = completions.count { it.completedAt.atZone(zone).toLocalDate() == localDate }
-        val completionRate = if (scheduledRoutines == 0) 1f else (completedRoutines.toFloat() / scheduledRoutines).coerceAtMost(1f)
-        val activeDaysCount = bands.sumOf { it.days.size }
+        val effectiveStartDate = maxOf(startDate, todayDate.minusDays(7))
 
-        analytics.track(
-            com.eyecare.core.analytics.AnalyticsEvent.DailyEngagementSummary(
-                date = today,
-                completedRoutines = completedRoutines,
-                scheduledRoutines = scheduledRoutines,
-                completionRate = completionRate,
-                activeDaysCount = activeDaysCount,
-                bannerClicksAquaLid = updatedSettings.bannerClicksAquaLid,
-                bannerClicksBlueShield = updatedSettings.bannerClicksBlueShield,
-                bannerClicksErgoStand = updatedSettings.bannerClicksErgoStand,
-                appLaunchesToday = updatedLaunches,
-            ),
-        )
+        var targetDate = effectiveStartDate
+        while (!targetDate.isAfter(todayDate)) {
+            val dateStr = targetDate.toString()
+            if (settingsRepository.getSettings().lastSummarySentDate == dateStr && dateStr != todayStr) {
+                targetDate = targetDate.plusDays(1)
+                continue
+            }
 
-        settingsRepository.saveSettings(updatedSettings.copy(lastSummarySentDate = today))
+            val bands = scheduleRepository.getBands()
+            val instances = com.eyecare.core.scheduler.NextTriggerCalculator.instances(bands, targetDate, targetDate, zone)
+            val scheduledRoutines = instances.flatMap { it.slots }.size
+            val dayStart = targetDate.atStartOfDay(zone).toInstant()
+            val dayEnd = targetDate.plusDays(1).atStartOfDay(zone).toInstant()
+            val completions = exerciseRepository.getCompletionsSince(dayStart)
+            val completedRoutines = completions.count { !it.completedAt.isBefore(dayStart) && it.completedAt.isBefore(dayEnd) }
+            val completionRate = if (scheduledRoutines == 0) 1f else (completedRoutines.toFloat() / scheduledRoutines).coerceAtMost(1f)
+            val activeDaysCount = bands.sumOf { it.days.size }
+
+            val appLaunchesForDay = if (dateStr == todayStr) updatedLaunches else 1
+            val currentSettings = settingsRepository.getSettings()
+
+            analytics.track(
+                com.eyecare.core.analytics.AnalyticsEvent.DailyEngagementSummary(
+                    date = dateStr,
+                    completedRoutines = completedRoutines,
+                    scheduledRoutines = scheduledRoutines,
+                    completionRate = completionRate,
+                    activeDaysCount = activeDaysCount,
+                    bannerClicksAquaLid = currentSettings.bannerClicksAquaLid,
+                    bannerClicksBlueShield = currentSettings.bannerClicksBlueShield,
+                    bannerClicksErgoStand = currentSettings.bannerClicksErgoStand,
+                    appLaunchesToday = appLaunchesForDay,
+                ),
+            )
+
+            settingsRepository.saveSettings(settingsRepository.getSettings().copy(lastSummarySentDate = dateStr))
+            targetDate = targetDate.plusDays(1)
+        }
     }
 
     fun exerciseSession(scope: CoroutineScope, reminderId: Long?) =
