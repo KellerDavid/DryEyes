@@ -10,7 +10,7 @@ szünetekre, lehetővé teszi az emlékeztető elhalasztását (szundi), és rö
 | US-01 Szemkímélő gyakorlat | Beépített 4 lépéses, ~1 perces gyakorlat visszaszámlálóval |
 | US-03 Előrehaladás | Sikerképernyő gratulációval, mai / összes / sorozat (nap) / pont |
 | US-07 Nem blokkol | Kompakt ablak, a gyakorlat alatt minden más program használható; az emlékeztető kis sarokablak, amely nem veszi el a fókuszt |
-| US-13 Értesítés ütemezés | Heti rutin (napok, kezdés–vége, időköz), alapértelmezés: H–P 9:00–17:00, 20 percenként |
+| US-13 Értesítés ütemezés | Heti rutin (napok, perc pontosságú kezdés–vége, 1–1440 perces időköz), alapértelmezés: H–P 9:00–17:00, 90 percenként. Az idősávok nem fedhetik át egymást; az éppen futó sáv nem törölhető, csak a befejezése hozható előrébb |
 | US-14 Szundi | Natív OS-értesítés + sarokablak „Gyakorlat indítása” / „Szundi” gombokkal; szundi hossza állítható (5/10/15/30 perc) |
 | US-18 Hirdetések | Statikus, beépített minta bannerek csak a Főoldalon és a Beállításokban |
 

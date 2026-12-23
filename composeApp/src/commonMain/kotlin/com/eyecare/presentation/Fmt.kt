@@ -1,5 +1,7 @@
 package com.eyecare.presentation
 
+import com.eyecare.core.scheduler.BandProblem
+import com.eyecare.core.scheduler.BandRules
 import com.eyecare.domain.model.TimeBand
 import java.time.DayOfWeek
 import java.time.Duration
@@ -23,6 +25,13 @@ object Fmt {
 
     /** Minutes of day → "09:30" (wraps past midnight). */
     fun minutes(m: Int) = "${pad((m / 60) % 24)}:${pad(m % 60)}"
+
+    /** Typed time → minutes of day: "9:05", "09:05", "905" or "0905"; null if it is not a time (yet). */
+    fun parseMinutes(text: String): Int? {
+        val m = Regex("(\\d{1,2}):?(\\d{2})").matchEntire(text.trim()) ?: return null
+        val (h, min) = m.destructured.let { (a, b) -> a.toInt() to b.toInt() }
+        return if (h < 24 && min < 60) h * 60 + min else null
+    }
 
     fun hm(t: Instant, zone: ZoneId): String = t.atZone(zone).let { "${pad(it.hour)}:${pad(it.minute)}" }
 
@@ -82,11 +91,23 @@ object Fmt {
         }
     }
 
-    /** Summary under the band editor; null text means valid. */
+    fun problemText(problem: BandProblem): String = when (problem) {
+        BandProblem.NoDays -> "Válassz legalább egy napot."
+        BandProblem.InvalidTime -> "Adj meg érvényes időpontot óó:pp formában, például 09:05."
+        BandProblem.InvalidInterval ->
+            "A gyakoriság ${TimeBand.INTERVAL_RANGE.first} és ${TimeBand.INTERVAL_RANGE.last} perc közötti egész szám lehet."
+        is BandProblem.Overlap -> problem.other.let {
+            "Átfed egy másik idősávval: ${daysText(it.days)} ${minutes(it.startMinute)}–${minutes(it.endMinute)}" +
+                (if (it.active) "" else " (kikapcsolva)") + ". Összeérhetnek, de nem lóghatnak egymásba."
+        }
+        BandProblem.Running -> "Az idősáv éppen fut: csak a befejezése hozható előrébb, a mostani időpont utánra."
+    }
+
+    /** Summary under the band editor: the problem to fix, or what the band will do. */
     data class Summary(val text: String, val bad: Boolean)
 
-    fun summary(band: TimeBand): Summary {
-        if (band.days.isEmpty()) return Summary("Válassz legalább egy napot.", bad = true)
+    fun summary(band: TimeBand, problem: BandProblem? = BandRules.fieldProblem(band)): Summary {
+        if (problem != null) return Summary(problemText(problem), bad = true)
         val n = band.reminderCount
         val last = (band.startMinute + (n - 1) * band.intervalMinutes) % TimeBand.MINUTES_PER_DAY
         val days = band.days.sortedBy { it.value }.joinToString(", ") { short(it) }

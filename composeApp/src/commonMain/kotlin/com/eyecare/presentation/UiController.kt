@@ -6,6 +6,7 @@ import com.eyecare.core.notification.ReminderEvent
 import com.eyecare.di.AppContainer
 import com.eyecare.domain.model.TimeBand
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +23,8 @@ data class ExerciseRun(val reminderId: Long?, val run: Long)
 
 data class UiState(
     val panelOpen: Boolean = false,
+    /** Changes whenever the panel should come to the front (also if it is open, but covered or minimised). */
+    val panelRaise: Long = 0,
     val tab: Tab = Tab.HOME,
     val draft: BandDraft? = null,
     /** Reminder toast currently shown in the corner. */
@@ -42,6 +45,7 @@ class UiController(private val container: AppContainer, private val appScope: Co
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
     private var runCounter = 0L
+    private var editJob: Job? = null
 
     // ----- NotificationManager -----
 
@@ -54,9 +58,17 @@ class UiController(private val container: AppContainer, private val appScope: Co
 
     // ----- panel -----
 
-    fun togglePanel() = _state.update { it.copy(panelOpen = !it.panelOpen, tab = Tab.HOME, draft = null) }
-    fun openPanel(tab: Tab = Tab.HOME) = _state.update { it.copy(panelOpen = true, tab = tab, draft = null) }
-    fun closePanel() = _state.update { it.copy(panelOpen = false) }
+    fun togglePanel() = if (_state.value.panelOpen) closePanel() else showPanel()
+    fun openPanel(tab: Tab = Tab.HOME) = _state.update { it.copy(panelOpen = true, tab = tab, draft = null, panelRaise = it.panelRaise + 1) }
+
+    /** Brings the panel up where the user left it; an edit in progress is only dropped when [tab] is another tab. */
+    fun showPanel(tab: Tab? = null) = _state.update {
+        val target = tab ?: it.tab
+        it.copy(panelOpen = true, tab = target, draft = it.draft.takeIf { _ -> target == it.tab }, panelRaise = it.panelRaise + 1)
+    }
+
+    /** Explicit close by the user: the next opening starts afresh on the home tab. */
+    fun closePanel() = _state.update { it.copy(panelOpen = false, tab = Tab.HOME, draft = null) }
     fun selectTab(tab: Tab) = _state.update { it.copy(tab = tab, draft = null) }
 
     // ----- schedule editing -----
@@ -68,16 +80,22 @@ class UiController(private val container: AppContainer, private val appScope: Co
 
     fun saveDraft() {
         val draft = _state.value.draft ?: return
-        if (draft.band.days.isEmpty()) return
-        appScope.launch { container.saveBand(draft.band) }
-        cancelEdit()
+        edit { if (container.saveBand(draft.band) == null) finishEdit(draft) }
     }
 
     fun deleteDraft() {
         val draft = _state.value.draft ?: return
-        appScope.launch { container.deleteBand(draft.band.id) }
-        cancelEdit()
+        edit { if (container.deleteBand(draft.band.id) == null) finishEdit(draft) }
     }
+
+    /** One routine change at a time, so a double click cannot save the same new band twice. */
+    private fun edit(block: suspend () -> Unit) {
+        if (editJob?.isActive == true) return
+        editJob = appScope.launch { block() }
+    }
+
+    /** Leaves the editor; if the change was refused it stays open and shows the reason. */
+    private fun finishEdit(draft: BandDraft) = _state.update { if (it.draft == draft) it.copy(draft = null) else it }
 
     // ----- first launch -----
 
@@ -85,9 +103,7 @@ class UiController(private val container: AppContainer, private val appScope: Co
 
     fun completeOnboarding() {
         val band = _state.value.onboardingDraft
-        if (band.days.isEmpty()) return
-        appScope.launch { container.saveBand(band) }
-        openPanel(Tab.HOME)
+        edit { if (container.saveBand(band) == null) openPanel(Tab.HOME) }
     }
 
     // ----- reminder toast -----

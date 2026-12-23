@@ -8,7 +8,12 @@ import java.time.Instant
 import java.time.ZoneId
 
 /** Positive feedback after a completed exercise (US-03, MVP scope): "this was your Nth break today". */
-data class Feedback(val doneToday: Int, val total: Int) {
+data class Feedback(
+    val doneToday: Int,
+    val total: Int,
+    /** Started outside the routine, so it is not part of [doneToday] out of [total]. */
+    val extra: Boolean = false,
+) {
     /** Hungarian article before the ordinal: "az 1.", "az 5.", "a 2." */
     val article: String get() = if (doneToday == 1 || doneToday.toString().startsWith("5")) "az" else "a"
     val fraction: Float get() = if (total == 0) 1f else (doneToday.toFloat() / total).coerceAtMost(1f)
@@ -17,9 +22,9 @@ data class Feedback(val doneToday: Int, val total: Int) {
 object RoutineProgress {
 
     /**
-     * Completed breaks in the band instance: reminders answered with an exercise plus exercises
-     * started outside the routine during the band. Without an instance (no active routine), today's
-     * completions are counted against a total of 0.
+     * Scheduled breaks of the band instance that were answered with an exercise. Exercises started
+     * outside the routine don't count, so the result never exceeds the scheduled number. Without an
+     * instance (no active routine), today's completions are counted against a total of 0.
      */
     fun compute(
         instance: BandInstance?,
@@ -34,7 +39,6 @@ object RoutineProgress {
         }
         val slotKeys = instance.slots.map { it.bandId to it.at }.toSet()
         val doneSlots = rows.count { it.status == NotificationStatus.DONE && (it.bandId to it.slotAt) in slotKeys }
-        val extras = completions.count { it.reminderId == null && it.completedAt in instance }
-        return Feedback(doneSlots + extras, instance.slots.size)
+        return Feedback(doneSlots, instance.slots.size)
     }
 }

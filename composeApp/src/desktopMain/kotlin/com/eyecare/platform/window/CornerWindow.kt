@@ -52,7 +52,7 @@ fun CornerWindow(
     background: Color = EC.bg,
     border: Color = EC.winBorder,
     onCloseRequest: () -> Unit,
-    onFocusLost: (() -> Unit)? = null,
+    onFocusChange: ((focused: Boolean) -> Unit)? = null,
     visible: Boolean = true,
     content: @Composable FrameWindowScope.() -> Unit,
 ) {
@@ -87,8 +87,11 @@ fun CornerWindow(
                 override fun componentResized(e: ComponentEvent?) = anchor()
             }
             val focus = object : WindowAdapter() {
+                override fun windowGainedFocus(e: WindowEvent?) {
+                    onFocusChange?.invoke(true)
+                }
                 override fun windowLostFocus(e: WindowEvent?) {
-                    onFocusLost?.invoke()
+                    onFocusChange?.invoke(false)
                 }
             }
             if (height == null) {

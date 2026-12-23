@@ -83,12 +83,13 @@ class ExerciseSessionViewModelTest {
     }
 
     @Test
-    fun `extra exercise outside reminders counts as well`() = runTest {
+    fun `extra exercise does not count as a scheduled one`() = runTest {
         reminders.record(1, local("2026-11-23T09:00"), NotificationStatus.DONE)
         val vm = session()
         advanceUntilIdle()
         val feedback = assertIs<State.Finished>(vm.state.value).feedback
-        assertEquals(2, feedback.doneToday)
-        assertEquals("a", feedback.article)
+        assertEquals(1, feedback.doneToday)
+        assertEquals(6, feedback.total)
+        assertEquals(true, feedback.extra)
     }
 }
