@@ -14,7 +14,7 @@ import androidx.room.RoomDatabaseConstructor
         ExerciseStepEntity::class,
         ExerciseCompletionEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @ConstructedBy(AppDatabaseConstructor::class)

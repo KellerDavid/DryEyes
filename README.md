@@ -14,8 +14,9 @@ szünetekre, lehetővé teszi az emlékeztető elhalasztását (szundi), és rö
 | US-14 Szundi | Natív OS-értesítés + sarokablak „Gyakorlat indítása” / „Szundi” gombokkal; szundi hossza állítható (5/10/15/30 perc) |
 | US-18 Hirdetések | Statikus, beépített minta bannerek csak a Főoldalon és a Beállításokban |
 
-Analitika: `AnalyticsTracker` interfész, jelenleg `NoOpAnalyticsTracker` – semmilyen adat nem hagyja el a gépet.
-PostHog-implementáció később beköthető (`core/analytics`).
+Analitika: `AnalyticsTracker` interfész, PostHog integrációval (`PostHogAnalyticsTracker`). A termékeseményeket a PostHog 409990-es projektjébe küldi (`https://eu.posthog.com`, konfigurálva a `posthog.json`-ban). A token és a host beállítása build-időben történik a `POSTHOG_PROJECT_TOKEN` és `POSTHOG_HOST` környezeti változókból vagy `.env` fájlból. A szűrést a `FilteredAnalyticsTracker` és az `AnalyticsConfig` végzi (finomszemcsés és összesítő analitikai flagekkel).
+
+A soron kívül (ütemezésen kívül) elvégzett szemtornák külön kezelést kapnak (`extra = true`): nem növelik az ütemezett napi szünetek számlálóját (`doneToday`/`total`), hanem külön visszajelzést adnak a sikerképernyőn.
 
 ## Futtatás és build
 

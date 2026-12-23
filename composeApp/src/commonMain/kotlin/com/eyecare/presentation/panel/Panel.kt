@@ -21,8 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -79,6 +81,7 @@ fun ColumnScope.ScrollArea(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun PanelContent(c: AppContainer, ui: UiState, onMinimize: () -> Unit) {
     val banner = remember { c.adManager.bannerFor(AdPlacement.PANEL) }
+    val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().background(EC.bg)) {
         TitleBar("EyeCare", onMinimize = onMinimize, onClose = { c.ui.closePanel() })
         val draft = ui.draft.takeIf { ui.tab == Tab.SCHEDULE }
@@ -100,7 +103,11 @@ fun PanelContent(c: AppContainer, ui: UiState, onMinimize: () -> Unit) {
                 )
             }
         }
-        if (banner != null) AdStrip(banner, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp))
+        if (banner != null) {
+            AdStrip(banner, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+                scope.launch { c.recordBannerClick(banner) }
+            }
+        }
         BottomNav(ui.tab) { tab -> if (tab == Tab.SCHEDULE) c.ui.openPanel(Tab.SCHEDULE) else c.ui.selectTab(tab) }
     }
 }

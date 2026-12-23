@@ -418,9 +418,10 @@ fun Info(icon: Ico, bold: String, rest: String) {
 
 /** Static banner strip shown above the panel navigation (US-18). */
 @Composable
-fun AdStrip(banner: AdBanner, modifier: Modifier = Modifier) {
+fun AdStrip(banner: AdBanner, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
     Box(
         modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(10.dp)).background(EC.surface2)
+            .clickable { onClick() }
             .drawBehind {
                 drawRoundRect(
                     EC.line, cornerRadius = CornerRadius(10.dp.toPx()),

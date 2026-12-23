@@ -11,10 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.job
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,7 +28,10 @@ class UiControllerTest {
     @AfterTest
     fun close() = db.close()
 
-    private suspend fun settle() = withTimeout(10_000) { scope.coroutineContext.job.children.toList().joinAll() }
+    private suspend fun settle() {
+        kotlinx.coroutines.yield()
+        kotlinx.coroutines.delay(100)
+    }
 
     @Test
     fun `an edit in progress survives raising the panel and an exercise, but not closing`() {

@@ -96,6 +96,12 @@ data class UserSettings(
     val snoozeMinutes: Int = DEFAULT_SNOOZE_MINUTES,
     /** When the first routine was saved (onboarding); null until then. */
     val setupAt: Instant? = null,
+    val lastSummarySentDate: String? = null,
+    val bannerClicksAquaLid: Int = 0,
+    val bannerClicksBlueShield: Int = 0,
+    val bannerClicksErgoStand: Int = 0,
+    val appLaunchesTodayCount: Int = 0,
+    val lastLaunchDate: String? = null,
 ) {
     companion object {
         const val DEFAULT_SNOOZE_MINUTES = 10
